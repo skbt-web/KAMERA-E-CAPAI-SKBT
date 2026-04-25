@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scanner Eviden Guru</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        :root { --primary: #1a73e8; --success: #34a853; --dark: #202124; }
+        body { font-family: 'Roboto', sans-serif; background: #f8f9fa; margin: 0; display: flex; justify-content: center; }
+        .app-container { width: 100%; max-width: 500px; background: white; min-height: 100vh; display: flex; flex-direction: column; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        header { background: var(--primary); color: white; padding: 15px; text-align: center; font-weight: bold; }
+        
+        #camera-area { position: relative; width: 100%; background: #000; flex-grow: 1; display: flex; align-items: center; overflow: hidden; }
+        video { width: 100%; height: auto; object-fit: cover; }
+        canvas { display: none; }
+
+        .ui-panel { padding: 20px; background: white; border-radius: 20px 20px 0 0; margin-top: -20px; z-index: 10; }
+        select { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #ddd; margin-bottom: 15px; font-size: 14px; }
+        
+        .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        button { padding: 15px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn-capture { background: var(--primary); color: white; }
+        .btn-save { background: var(--success); color: white; display: none; }
+        
+        .status-msg { font-size: 12px; color: #666; margin-top: 10px; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header>GURU SCANNER V2</header>
+    
+    <div id="camera-area">
+        <video id="video" autoplay playsinline></video>
+        <canvas id="canvas"></canvas>
+    </div>
+
+    <div class="ui-panel">
+        <select id="guruSelect">
+            <option value="">-- Pilih Nama Guru --</option>
+        </select>
+        
+        <div class="btn-group">
+            <button id="captureBtn" class="btn-capture" onclick="capture()">AMBIL GAMBAR</button>
+            <button id="saveBtn" class="btn-save" onclick="upload()">SIMPAN KE DRIVE</button>
+        </div>
+        <div id="status" class="status-msg">Halakan kamera ke kertas & pastikan cahaya cukup.</div>
+    </div>
+</div>
+
+<script>
+    const dataGuru = [
+        { n: "ADLIN FAZLINDA BINTI ASNAN", id: "1u_kumvl2ChnxHPmekUgObtxx2zdqHSTN" },
+        { n: "DAYANG NORFARAHAIN FAEEZA BINTI HASSIM", id: "1tuEea9LUIA-zF2XD2oyTcLiQhtR-6VIK" },
+        { n: "KHAIRULAZMAN BIN DOLLAH", id: "1Tpr_xlYxBtN6Dk1f2Qqet5EPgpeV3SpM" },
+        { n: "MAISARATUL SYABRINA IZZATI BINTI MUHAMAD SHUKRI", id: "1h3YNfdtdZqSfaTX84cV3XwsZvLVnG9Gl" },
+        { n: "MASTAHIR BIN MD. AMIN", id: "1H2Jrtr0pc6qoDr1kq5hF0B36Kg5fMgq5" },
+        { n: "NORMAZIDA BINTI AHMAD", id: "1tdjXHx3bMNvbaMOTAXC2ehuhyRw3AKDJ" },
+        { n: "MAZUIN BINTI AHMAD KAMIL", id: "1FOPSizHpG-pKH_znLCRLExxPiHIGY-hl" },
+        { n: "MOHD FAEIZ BIN SANUSI", id: "1dHNGPlD63lFpFWYkFeVCFzc79DSWJ2uU" },
+        { n: "MOHD FAIZAL BIN AHMAD", id: "1bzoI2EL2tCxiEI5OhHXYgpx6cjj4fe-J" },
+        { n: "NOHD HIJRAN BIN AHMAD IDRUS", id: "1ui3OKAjSdvFbnY22AbtstRn3CaPaN7aZ" },
+        { n: "MOHD NOOR RASHID BIN WAGIMAN", id: "1Dkurl0f8iTU6RHISQPAxHnV7RxgTls33" },
+        { n: "MUZAFFAR AHMAD BIN ZAINAL ABIDIN", id: "1BZUcS4D2zQOfHwly50M1Zi7KZuOvhCjP" },
+        { n: "NOOR HASLINDA BINTI MOHD NASIRAN", id: "1NwNEcXKlvG8LEOgYDYkbgi97fnW-LpVL" },
+        { n: "NORAZLINAWATI BINTI MAHMOOD", id: "1bA-vpVh6QO2b2qY1FPDvMtZ-gSX6QWFw" },
+        { n: "NORHIDAYAH BINTI MOHAMAD", id: "1Si-IaR5HTxZCqOYStLClNhYsxowuyAVL" },
+        { n: "NORSAADAH BINTI JAILANI", id: "1T5orYpUtPvzPsxtALMH5zJmyF59C4wJN" },
+        { n: "NORZAIMAH BINTI ZAKARIA", id: "1k8e_orxreEMAv1fwakrZKtMf6WVTPG2H" },
+        { n: "NUR 'AMALIA BINTI HASAN ZAKI", id: "1VQXZ6BYew8ttGymx_HkT_Mlu8DUigVI2" },
+        { n: "NURUL NAJIHAH BINTI SAHLAN", id: "1NkZNWaoXpa9JSbECz_1_uUNXYU75GkZa" },
+        { n: "PSPA LAILA BINTI OTHMAN", id: "1J7PNN2mZGiFiFdvGuw5qhGVbK6NqkPT7" },
+        { n: "RAZIDAH BINTI MOHAMED", id: "1gt_wXG-iQKBnVhfyLupgPTTmumo10QL3" },
+        { n: "ROSELINDA BINTI LAZIM", id: "1RgFQAd8lAWEvmeoLLhQtsA6CKmvK5fXk" },
+        { n: "RUMINI BINTI TUKIMAN", id: "1GNBPbCi917rY8l24f8v26iktI9Mb_ljx" },
+        { n: "SITI NOOR FAKHARIYAH BINTI MD. SHAHID", id: "16r6OLhCjeoskbxUVoYnuIclsTl0d7_B8" },
+        { n: "SHAHMINA WARDAH BINTI SUARDI", id: "1Xw3fYDXccj5MJHpAMeb7RTrCGrWnHiHO" },
+        { n: "VEETIYAH A/P SUROMUTHU", id: "1ehX5znqZvyMyjCBRO55MaVSdYaitKaHF" },
+        { n: "ZULKARNAIN BIN M. AYOB", id: "1t5Tu4CA-0ivVS6VM_ugU0SUPkoOmytrK" },
+        { n: "NOR AZAH BINTI MORI", id: "1mEFlaUTpTYQi9BgonoJ4GB7SrWSePoCa" }
+    ];
+
+    const sel = document.getElementById('guruSelect');
+    dataGuru.forEach(g => {
+        let o = document.createElement('option');
+        o.value = g.id; o.text = g.n; sel.add(o);
+    });
+
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const status = document.getElementById('status');
+
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: 1280, height: 720 } })
+        .then(s => video.srcObject = s);
+
+    function capture() {
+        const ctx = canvas.getContext('2d');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        
+        // AUTO SHARPEN: Meningkatkan kontras supaya teks pada kertas jelas
+        ctx.filter = 'contrast(1.4) brightness(1.1) grayscale(0.2)';
+        ctx.drawImage(video, 0, 0);
+        
+        video.style.display = 'none';
+        canvas.style.display = 'block';
+        document.getElementById('saveBtn').style.display = 'block';
+        status.innerText = "Gambar dikesan. Sila tekan Simpan.";
+    }
+
+    function upload() {
+        const id = sel.value;
+        if(!id) return alert("Pilih Nama Guru!");
+        
+        status.innerText = "Sedang menghantar ke Drive...";
+        const img = canvas.toDataURL('image/jpeg', 0.8);
+        
+        // Ganti URL ini dengan URL Google Apps Script anda
+        fetch('URL_APPS_SCRIPT_ANDA', {
+            method: 'POST',
+            mode: 'no-cors',
+            body: JSON.stringify({ image: img, folder: id, filename: sel.options[sel.selectedIndex].text })
+        }).then(() => {
+            alert("Berjaya Disimpan!");
+            location.reload();
+        });
+    }
+</script>
+</body>
+</html>
